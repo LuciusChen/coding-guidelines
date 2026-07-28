@@ -76,8 +76,9 @@ Loading a file must not alter the user's active editing behavior. Activation mus
 
 - `cl-lib` functions require `(require 'cl-lib)` — do not rely on transitive loading.
 - Avoid `eval-when-compile` for runtime-needed dependencies.
-- When split modules use functions or variables from sibling files, add explicit `declare-function` or `defvar` forms so byte-compilation remains honest.
+- Add explicit `declare-function` or `defvar` forms when an intentionally lazy or cyclic module boundary leaves the owning module unloaded during byte-compilation. A mandatory top-level `require` already supplies the owner's contracts; do not repeat them as declarations.
 - Do not use declarations as boundary patches. A new `declare-function` to a higher-level module, or to an external private symbol, is a design smell; move the interface to the owner module or expose a real public API instead.
+- Treat optional dependencies as optional: load them only at the point of use, document them separately from required dependencies, and produce a clear boundary error or warning when a package is missing or too old for the required public API. Do not silently downgrade behavior or call private APIs instead.
 - Compatibility shims should stay under the package's private prefix. If the
   upstream function exists, prefer a prefixed `defalias` over an unprefixed
   replacement that can confuse package tooling.
@@ -86,7 +87,7 @@ Loading a file must not alter the user's active editing behavior. Activation mus
 
 ### Quality Checks
 
-- Every file starts with `;;; -*- lexical-binding: t; -*-`.
+- Every file enables lexical binding in its file header.
 - Every file ends with `(provide 'pkg)` / `;;; pkg.el ends here`.
 - Byte-compile with zero warnings.
 - Run `checkdoc` with zero warnings.
@@ -103,7 +104,7 @@ Loading a file must not alter the user's active editing behavior. Activation mus
 - First line: `;;; file.el --- Short description -*- lexical-binding: t; -*-`
   - Description must NOT contain "for Emacs" or the package name — both are redundant.
   - Keep the description under 60 characters.
-- Required headers for the main package file: `;; Author:`, `;; URL:`, `;; Version:`, `;; Package-Requires:` (list all direct dependencies with minimum versions, including the declared Emacs baseline).
+- Required headers for the main package file: `;; Author:`, `;; URL:`, `;; Version:`, `;; Package-Requires:` (list all direct required dependencies with minimum versions, including the declared Emacs baseline).
 - In a split package, package metadata belongs in the main package file only.
   Implementation files must not carry `;; Package-Requires:` headers.
 - Split implementation files still need formal license metadata, preferably

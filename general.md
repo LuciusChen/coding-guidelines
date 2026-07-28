@@ -8,7 +8,7 @@
 - **Fewer files, clearer boundaries**: Split only when a file has a genuinely distinct responsibility. Never split for cosmetic reasons.
 - **Delete, don't deprecate**: Remove unused code entirely. No backward-compatibility shims, re-exports, or "removed" comments.
 - **Prefer boring code**: A straightforward conditional chain is easier to debug than a clever polymorphic dispatch hierarchy.
-- **Converge UX**: Prefer one clear entry point and one consistent behavior model over overlapping commands or branchy mode-specific behavior.
+- **Converge UX**: Prefer one clear entry point and one consistent behavior model over overlapping commands or branchy mode-specific behavior. Wrapper commands are acceptable only when they share one resolution path, one set of action definitions, and one default-action model.
 
 ## Diagnosis and Change Discipline
 
@@ -38,7 +38,8 @@
 - **Robustness is not defensive programming**: Prefer clear ownership, fewer states and branches, explicit error boundaries, and verifiable invariants over broad fallback paths or compatibility scaffolding.
 - **Tests must fail when the code is wrong**: If deleting or breaking the function under test does not turn the test red, the test is worthless. Assert specific, distinguishable output values.
 - **Test the real dispatch path for dispatch bugs**: When a bug is in completion, hooks, command routing, async callbacks, or another dispatcher, include a test that drives the installed or public entry path. Helper-level tests are fine, but they must use the same filtering and input shape as the real caller; do not assert only against an unfiltered candidate collection unless the test is explicitly about candidate construction.
-- **Match test weight to change size**: Use the smallest test that proves the intended behavior. Do not turn documentation edits or message-only changes into heavy red/green exercises.
+- **Match test weight to change size**: Use the smallest test that proves the intended behavior. Do not turn comment edits, documentation changes, mechanical refactors, or message-only wording changes into heavy red/green exercises.
+- **Do not test cosmetic presentation by default**: Pure UI copy, punctuation, separator, truncation, icon, styling, padding, or display-order changes do not need new tests unless they carry a real product contract such as state visibility, action availability, a destructive-action warning, execution payload, accessibility-relevant meaning, or a previously regressed behavior.
 - **Treat tests as part of the architecture budget**: Keep tests that prove public workflows, real invariants, and meaningful edge cases. Remove or simplify tests that only lock in implementation details, duplicate another assertion, or cannot fail when product behavior is wrong.
 - **No hard-coded expectations**: Use diverse inputs — multiple data sets, random values, boundary cases — so that a hard-coded return cannot satisfy all assertions.
 - **Red before green for real bug fixes**: When fixing a user-visible bug, correctness issue, regression, or timing-sensitive behavior, first write a failing test that reproduces it. Confirm it fails, then fix the code. If an existing test already proves the path and the change only updates a small expectation, updating that test is enough.
@@ -48,6 +49,11 @@
 - Do not transform structured languages or protocols by brittle raw string insertion when syntax boundaries matter.
 - Prefer parser-backed, token-aware, or top-level-clause-aware transformations with safe fallback behavior.
 - For complex constructs, prioritize semantic correctness over aggressive rewriting. Do not force a full parser or AST framework into a small fix unless the change truly needs it.
+
+## File Export Discipline
+
+- Export features that write files must define their encoding behavior and provide sensible defaults.
+- Changes to an export path must test content correctness and at least one encoding-sensitive case.
 
 ## Function and Method Design
 
@@ -67,8 +73,18 @@
 
 - **User-visible changes must update docs in the same commit**: any change to key bindings, defaults, configuration, or user-facing workflow must update the project's user documentation (README, PRD, etc.) in the same change.
 - **Code is source of truth**: if code and docs diverge, fix docs immediately.
-- **Optimize docs for rendered reading, not source-width aesthetics**: do not rewrap unchanged Markdown, Org, or similar prose just to fit a column. Rendered documents already wrap naturally.
+- **Keep semantic paragraphs intact in source**: keep each semantic Markdown or Org paragraph on one source line; rendered documents wrap naturally. Do not rewrap unchanged prose or lists merely to fit a source-width column.
 - **Fix structure before line breaks**: when documentation feels hard to read, use a clearer heading, table, shorter bullets, or focused rewrite. Avoid changes whose only effect is different source line breaks.
+- **Orient README readers quickly**: for substantial README changes, make the opening explain what the project is, who it serves, what problem it solves, and what the reader should do next. Keep the primary installation and Quick Start paths easy to find.
+- **Lead with concrete user outcomes**: describe capabilities through what readers can accomplish before implementation details. Avoid vague promotional claims, feature dumping, and unnecessary badges or calls to action.
+- **Never invent documentation evidence**: verify commands, capabilities, compatibility, metrics, benchmarks, and trust signals against code, manifests, tests, workflows, or release records. Clearly report anything that remains unverified.
+- **Keep documentation-only work documentation-only**: do not modify product code, configuration, CI, or dependencies merely to make a documentation claim true unless explicitly requested.
+
+## Changelog and Release Discipline
+
+- When a project maintains a changelog or release notes, update it in the same change for release-relevant user-visible fixes, features, supported integrations, configuration or dependency changes, public API changes, and behavior that affects documented usage. Pure test refactors, comment-only edits, mechanical formatting, and internal cleanup with no release-note value do not need an entry; explain a non-trivial omission in the change summary.
+- Keep the next version marked unreleased until it is intentionally published or tagged. A commit or merge to the main branch is not itself a release and does not require a version bump.
+- Include a `Breaking Changes` section only when users face a real upgrade, configuration, or API break. Omit empty sections instead of recording `None`.
 
 ## Version Baseline Discipline
 
