@@ -2,15 +2,27 @@
 
 ### No Side Effects on Load
 
-Loading a file must not alter the user's active editing behavior. Activation must be explicit (user calls a command or enables a mode). Declarative package registration is acceptable at load time when it is the package boundary: mode associations, backend registrations, action registrations, cleanup hooks, and similar integrations.
+Loading a file must not alter the user's active editing behavior: do not enable modes, run activation hooks, or mutate active buffers. Activation must be explicit (user calls a command or enables a mode). Declarative package registration is acceptable at load time when it is the package boundary: mode associations, backend registrations, action registrations, cleanup hooks, and similar integrations.
 
 ### Naming
 
-- **Public functions**: use a consistent package prefix (e.g., `pkg-`, `my-`). No double dash for public API.
-- **Private/internal**: double-dash prefix (e.g., `pkg--helper`). Never call from outside the owning subsystem.
+- **Public symbols**: use a consistent package prefix (e.g., `pkg-`, `my-`) for functions, variables, faces, and other top-level API. No double dash for public API.
+- **Private/internal**: use a double-dash prefix (e.g., `pkg--helper`). Private scope belongs to the owning subsystem rather than necessarily to one file: split files in the same subsystem may share private symbols when ownership remains clear and intentionally lazy compile-time boundaries have explicit declarations. Never call them from outside the owning subsystem.
 - **External private symbols**: never call another package's double-dash symbols. If the package needs behavior that only exists behind a private helper, add or request a public API in that package and depend on the version that provides it.
-- **Predicates**: multi-word names end in `-p`.
-- **Unused args**: prefix with `_`.
+- **Lisp case**: use lowercase words separated by hyphens, not `snake_case` or `camelCase`.
+- **Predicates**: single-word names end in `p`; multi-word names end in `-p`.
+- **Faces**: prefer names without a redundant `-face` suffix for new APIs. Preserve an established public face-naming convention rather than introducing inconsistency or renaming customization symbols solely for style.
+- **Unused bindings**: prefix unused lexical variables and arguments with `_`.
+
+### Layout and Syntax
+
+- Let Emacs indentation be the source of truth. Indent with spaces, never hard tabs, and do not manually align code against Emacs's indentation rules.
+- Keep trailing closing parentheses together instead of placing each parenthesis on a separate line.
+- Separate unrelated top-level forms with a blank line. Closely related definitions may remain grouped.
+- Keep lines near 80 characters where feasible, but treat this as a readability target rather than a reason to split clear strings, URLs, or forms unnaturally.
+- Use `when` for a single positive branch and `unless` for a single negated branch. Do not add a redundant `progn` where the surrounding form already accepts a body.
+- Use `not` for boolean negation and `null` when specifically testing for the empty list.
+- Prefer chained comparisons such as `(< lower value upper)` and idioms such as `(1+ value)` / `(1- value)` over reconstructed equivalents.
 
 ### Control Flow
 
@@ -18,14 +30,30 @@ Loading a file must not alter the user's active editing behavior. Activation mus
 - Use `if-let*`, `when-let*` for conditional binding.
 - Use `pcase` / `pcase-let` for structured destructuring instead of nested `car`/`cdr`/`nth`.
 - Prefer `cl-loop` over `dolist` + manual accumulators for non-trivial iteration. `cl-reduce` is acceptable for simple single-operation folds.
+- Do not use `mapcar` when its result is discarded. Use `dolist` for multi-form side effects and `seq-do` when applying one existing function for side effects.
 - Prefer idiomatic primitives over reconstructed equivalents. For example, use `vconcat` to build vectors from lists rather than `apply #'vector`, and return predicate values directly instead of wrapping them in `(not (null ...))`.
 
 ### Data Shape and Abstraction
 
 - Prefer `let*`, `pcase-let`, alists/plists, small helpers, or table-driven mappings for short-lived context.
+- Avoid more than three or four positional parameters. When argument order becomes hard to remember, use `cl-defun` keyword arguments or pass a clearly documented plist/alist instead.
 - Reserve `cl-defstruct` or object-style layers for stable data that crosses module or lifecycle boundaries, such as connection, result, request, or protocol state.
 - A short, linear `let*` is often clearer than a one-use context object plus accessors.
 - Treat helper piles as design debt. If several private functions only rename, strip, forward, or wrap data for one call path, collapse them into direct code or a table-driven mapping. If the helpers are hiding a larger ownership problem, extract the whole workflow with its state and commands instead of creating a vague `utils` module.
+
+### Functions and Registrations
+
+- Use `#'function-name` when passing a function value in executable code so the byte-compiler can validate it. Plain quoting remains appropriate when the symbol is data rather than a function value.
+- Use lambdas for genuinely local behavior. Hooks, keymaps, advice, customizable callbacks, and other long-lived registrations should normally reference a named function.
+- Do not wrap an existing function in a lambda that only forwards the same arguments. Register the function directly.
+
+### Macros
+
+- Do not write a macro when a function can express the behavior. Use macros only when evaluation control or syntax transformation is part of the contract.
+- Design the intended call form before implementing the macro. Keep the macro as a thin syntax layer and move computation or runtime behavior into ordinary functions that can be called and tested directly.
+- Use backquote and unquote instead of manually assembling expansions with `list` and `cons`.
+- Prevent variable capture with generated symbols such as `make-symbol` or `cl-gensym`, and ensure arguments are not evaluated more times than the macro contract promises.
+- Declare an Edebug `debug` specification for every macro. Add an `indent` declaration whenever its body should not be indented like an ordinary function call.
 
 ### Error Handling
 
@@ -63,7 +91,7 @@ Loading a file must not alter the user's active editing behavior. Activation mus
 
 - Add `;;;###autoload` to user-facing commands (entry points users call via `M-x`) and user-facing minor modes.
 - Do NOT autoload internal helpers, variables, or private modes.
-- Internal modes that are not part of the user-facing API should use double-dash prefix (`pkg--foo-mode`).
+- Internal modes, mode maps, and hooks that are not part of the user-facing API should use a double-dash prefix (`pkg--foo-mode`, `pkg--foo-mode-map`, `pkg--foo-mode-hook`).
 
 ### Completion
 
@@ -74,6 +102,7 @@ Loading a file must not alter the user's active editing behavior. Activation mus
 
 ### Dependencies
 
+- Load library dependencies with `require`, not `load` or `load-library`, so loading is feature-based and idempotent.
 - `cl-lib` functions require `(require 'cl-lib)` — do not rely on transitive loading.
 - Avoid `eval-when-compile` for runtime-needed dependencies.
 - Add explicit `declare-function` or `defvar` forms when an intentionally lazy or cyclic module boundary leaves the owning module unloaded during byte-compilation. A mandatory top-level `require` already supplies the owner's contracts; do not repeat them as declarations.
@@ -89,13 +118,15 @@ Loading a file must not alter the user's active editing behavior. Activation mus
 
 - Every file enables lexical binding in its file header.
 - Every file ends with `(provide 'pkg)` / `;;; pkg.el ends here`.
-- Byte-compile with zero warnings.
+- Byte-compile every distributable `*.el` file with zero warnings.
 - Run `checkdoc` with zero warnings.
 - Run `package-lint` with zero warnings for distributable package files.
 - Treat byte-compilation, `checkdoc`, and `package-lint` as mandatory pre-commit quality gates for MELPA/ELPA-style packages.
 - All public `defun`, `defmacro`, `defcustom`, and `defvar` forms must have docstrings.
 - Docstring first line must be a complete sentence ending with a period.
-- Argument names in docstrings should be UPPERCASED.
+- Function and macro docstrings should begin with a concise imperative summary where practical.
+- Argument names in docstrings should be UPPERCASED and described in the order they are used.
+- Do not indent docstring continuation lines merely to align them with the opening quote; that indentation is visible in help output.
 - For split packages, run checkdoc across all distributable `*.el` files, not
   only the main package entry file.
 
