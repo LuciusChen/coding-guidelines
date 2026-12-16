@@ -87,6 +87,15 @@ Loading a file must not alter the user's active editing behavior: do not enable 
 - Prefer stock Emacs primitives and protocols over custom frameworks: `completing-read`, `special-mode`, standard hooks, text properties, and `text-property-search-forward` are usually better starting points than bespoke dispatch, UI, or parsing layers.
 - Keep target resolution, action definition, and action presentation separate. Presentation integrations such as menus, prefix command UIs, or external action packages should not become independent business-logic systems.
 
+### Transient Menus
+
+- Use public Transient APIs. Declare and test the lowest version the package needs.
+- Keep descriptions and availability predicates cheap. Read existing state so redraws do not trigger database queries, network requests, or subprocesses.
+- Pass the selected target through `:scope`. Prefer native infixes for user options and read them with `transient-args` and `transient-arg-value`.
+- Use `:transient t` for repeatable controls. Let one-shot actions exit by default.
+- Show the current value for settings. Label actions with what pressing the key will do, such as `Like` or `Unlike`.
+- Preserve `C-g` for cancellation and nested return. Respect existing entry points and bindings. Bind `q` explicitly if it should close the menu.
+
 ### Autoloads
 
 - Add `;;;###autoload` to user-facing commands (entry points users call via `M-x`) and user-facing minor modes.
